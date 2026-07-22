@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SR — DSM Engine Analysis</title>
+<style>
+  /* ── TOKEN SYSTEM ──────────────────────────────────────────────
+     Palette: deep navy base, slate midtones, cold white text,
+     amber as the singular accent (utility warmth + terminal data)
+     Type: IBM Plex Mono for data/labels, Inter for body prose
+     Signature: the verdict band — full-bleed amber strip with
+     inverted type, the one loud moment in an otherwise controlled grid
+  ─────────────────────────────────────────────────────────────── */
+
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap');
+
+  :root {
+    --navy:       #0d1117;
+    --navy-mid:   #161b22;
+    --navy-light: #21262d;
+    --slate:      #30363d;
+    --slate-mid:  #484f58;
+    --muted:      #8b949e;
+    --text:       #c9d1d9;
+    --text-bright:#e6edf3;
+    --amber:      #e3a01a;
+    --amber-dim:  #7d5900;
+    --green:      #3fb950;
+    --red:        #f85149;
+    --blue:       #58a6ff;
+    --border:     #30363d;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── LAYOUT ── */
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 0 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  .site-header {
+    background: var(--navy-mid);
+    border-bottom: 1px solid var(--slate);
+    padding: 14px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .site-header-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .engine-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  .header-price {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .header-price span {
+    color: var(--text-bright);
+    font-weight: 600;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 48px 0 36px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hero-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .hero-title {
+    font-size: 32px;
+    font-weight: 600;
+    color: var(--text-bright);
+    letter-spacing: -.02em;
+    line-height: 1.2;
+    margin-bottom: 6px;
+  }
+  .hero-sub {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .meta-chip {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--slate);
+    color: var(--muted);
+    background: var(--navy-mid);
+  }
+  .meta-chip.warn { border-color: var(--amber-dim); color: var(--amber); }
+  .meta-chip.pass { border-color: #1f6628; color: var(--green); }
+  .meta-chip.neutral { border-color: var(--slate-mid); color: var(--text); }
+
+  /* ── VERDICT BAND — the signature element ── */
+  .verdict-band {
+    background: var(--amber);
+    margin: 36px -24px;
+    padding: 28px 24px;
+  }
+  .verdict-band-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: center;
+  }
+  .verdict-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--amber-dim);
+    margin-bottom: 6px;
+  }
+  .verdict-text {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--navy);
+    letter-spacing: -.01em;
+    line-height: 1.2;
+  }
+  .verdict-class {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--navy);
+    background: rgba(0,0,0,.15);
+    padding: 4px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .verdict-sub {
+    font-size: 13px;
+    color: var(--navy);
+    margin-top: 6px;
+    opacity: .75;
+  }
+
+  /* ── SECTIONS ── */
+  .section {
+    padding: 32px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .section:last-child { border-bottom: none; }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .section-tag {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--amber);
+    flex-shrink: 0;
+  }
+  .section-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+
+  /* ── GATE BLOCKS ── */
+  .gate {
+    background: var(--navy-mid);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .gate-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--navy-light);
+  }
+  .gate-id {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .gate-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+  .gate-status {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  .gate-status.pass { background: #1a3a1e; color: var(--green); }
+  .gate-status.warn { background: #3a2800; color: var(--amber); }
+  .gate-status.flag { background: #3a1a1a; color: var(--red); }
+  .gate-status.borderline { background: #1c2a3a; color: var(--blue); }
+
+  .gate-body { padding: 16px; }
+
+  .gate-row {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    gap: 8px 16px;
+    margin-bottom: 10px;
+    align-items: baseline;
+  }
+  .gate-row:last-child { margin-bottom: 0; }
+  .gate-key {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-top: 1px;
+  }
+  .gate-val {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .gate-val.bright { color: var(--text-bright); font-weight: 500; }
+  .gate-val.amber  { color: var(--amber); }
+  .gate-val.green  { color: var(--green); }
+  .gate-val.red    { color: var(--red); }
+  .gate-val.blue   { color: var(--blue); }
+
+  .gate-note {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: var(--navy);
+    border-left: 2px solid var(--slate-mid);
+    border-radius: 0 4px 4px 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .gate-note.amber-note { border-left-color: var(--amber); }
+  .gate-note.red-note   { border-left-color: var(--red); }
+  .gate-note.green-note { border-left-color: var(--green); }
+
+  /* ── TABLES ── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    margin: 12px 0;
+  }
+  .data-table th {
+    text-align: left;
+    padding: 6px 10px;
+    font-size: 10px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--slate);
+    font-weight: 600;
+  }
+  .data-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--navy-light);
+    color: var(--text);
+    vertical-align: top;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--navy-light); }
+  .data-table td.num { text-align: right; }
+  .data-table td.bright { color: var(--text-bright); font-weight: 500; }
+  .data-table td.green  { color: var(--green); }
+  .data-table td.amber  { color: var(--amber); }
+  .data-table td.red    { color: var(--red); }
+  .data-table td.blue   { color: var(--blue); }
+  .data-table td.muted  { color: var(--muted); font-size: 11px; }
+
+  .table-wrap {
+    background: var(--navy-mid);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 12px 0;
+  }
+  .table-wrap .data-table th { background: var(--navy-light); }
+
+  /* ── SCORE DISPLAY ── */
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .score-card {
+    background: var(--navy-mid);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .score-card-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .score-card-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .score-card-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .score-card.green .score-card-value { color: var(--green); }
+  .score-card.amber .score-card-value { color: var(--amber); }
+  .score-card.blue  .score-card-value { color: var(--blue); }
+  .score-card.red   .score-card-value { color: var(--red); }
+
+  /* ── DECISION HIERARCHY ── */
+  .decision-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .decision-row:last-child { border-bottom: none; }
+  .decision-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .decision-indicator.pass { background: var(--green); }
+  .decision-indicator.warn { background: var(--amber); }
+  .decision-indicator.fail { background: var(--red); }
+  .decision-body { flex: 1; }
+  .decision-gate-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-bright);
+    margin-bottom: 2px;
+  }
+  .decision-detail {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .decision-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    padding: 3px 8px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .decision-badge.pass { background: #1a3a1e; color: var(--green); }
+  .decision-badge.warn { background: #3a2800; color: var(--amber); }
+  .decision-badge.fail { background: #3a1a1a; color: var(--red); }
+
+  /* ── ADVERSARIAL BLOCK ── */
+  .adversarial {
+    background: #1a1218;
+    border: 1px solid #3a1a2a;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .adversarial-header {
+    background: #2a0a1a;
+    padding: 12px 16px;
+    border-bottom: 1px solid #3a1a2a;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .adversarial-icon {
+    font-size: 16px;
+  }
+  .adversarial-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: #c77bb0;
+  }
+  .adversarial-body {
+    padding: 16px;
+  }
+  .adversarial-body p {
+    font-size: 13px;
+    color: var(--text);
+    margin-bottom: 12px;
+    line-height: 1.65;
+  }
+  .adversarial-body p:last-child { margin-bottom: 0; }
+  .adversarial-body strong { color: #c77bb0; }
+
+  /* ── PROSE ── */
+  p { font-size: 13px; color: var(--text); line-height: 1.65; margin-bottom: 10px; }
+  p:last-child { margin-bottom: 0; }
+  strong { color: var(--text-bright); font-weight: 600; }
+
+  .highlight {
+    background: var(--navy-light);
+    border-left: 2px solid var(--amber);
+    padding: 10px 14px;
+    border-radius: 0 4px 4px 0;
+    margin: 12px 0;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.55;
+  }
+
+  /* ── TRANSFORMATION TIMELINE ── */
+  .timeline {
+    margin: 12px 0;
+  }
+  .timeline-item {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--navy-light);
+    align-items: baseline;
+  }
+  .timeline-item:last-child { border-bottom: none; }
+  .timeline-date {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: .04em;
+  }
+  .timeline-event {
+    font-size: 13px;
+    color: var(--text);
+  }
+  .timeline-event .badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .badge.complete { background: #1a3a1e; color: var(--green); }
+  .badge.pending  { background: #1c2a3a; color: var(--blue); }
+
+  /* ── FOOTER ── */
+  .report-footer {
+    margin-top: 48px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--slate-mid);
+    letter-spacing: .04em;
+    line-height: 1.8;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 600px) {
+    .verdict-band-inner { grid-template-columns: 1fr; }
+    .hero-title { font-size: 24px; }
+    .score-grid { grid-template-columns: 1fr 1fr; }
+    .gate-row { grid-template-columns: 1fr; gap: 2px; }
+    .timeline-item { grid-template-columns: 80px 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- STICKY HEADER -->
+<header class="site-header">
+  <div class="site-header-inner">
+    <span class="engine-label">DSM Engine V4.2.2</span>
+    <span class="header-price">NYSE: SR &nbsp;|&nbsp; <span>$80.59</span> &nbsp;|&nbsp; Jul 21, 2026</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-eyebrow">Full Gate 1–5 Analysis · Utility / Gas Distribution</div>
+    <div class="hero-title">Spire Inc. (SR)</div>
+    <div class="hero-sub">Pure-play regulated gas utility in transformation · Not currently held</div>
+    <div class="hero-meta">
+      <span class="meta-chip warn">VL Report: May 22, 2026 — 61 Days Old</span>
+      <span class="meta-chip pass">Safety Score: 8.0 / 10</span>
+      <span class="meta-chip neutral">BBB+ Credit · 23-Year Div Streak</span>
+      <span class="meta-chip neutral">FY2027 EPS Guide: $5.40–$5.60</span>
+      <span class="meta-chip warn">No M&A Rumors Found</span>
+    </div>
+  </div>
+
+  <!-- VERDICT BAND -->
+  <div class="verdict-band">
+    <div class="verdict-band-inner">
+      <div>
+        <div class="verdict-label">Unified Verdict</div>
+        <div class="verdict-text">Wait for Strike Price</div>
+        <div class="verdict-sub">Base case IRR 10.2% at $80.59 — adequate but no margin of safety. Strike zone $68–$80.</div>
+      </div>
+      <div class="verdict-class">CORE</div>
+    </div>
+  </div>
+
+  <!-- DECISION HIERARCHY -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Decision</span>
+      <span class="section-title">Three-Gate Hierarchy</span>
+    </div>
+
+    <div class="decision-row">
+      <div class="decision-indicator pass"></div>
+      <div class="decision-body">
+        <div class="decision-gate-name">Safety Check</div>
+        <div class="decision-detail">Score 8.0/10 · BBB+ credit · B++ VL Financial Strength · No Rot flags · 23-year dividend growth streak</div>
+      </div>
+      <div class="decision-badge pass">PASS 8.0</div>
+    </div>
+
+    <div class="decision-row">
+      <div class="decision-indicator warn"></div>
+      <div class="decision-body">
+        <div class="decision-gate-name">Quality Check</div>
+        <div class="decision-detail">FG score 22/100 depressed by utility leverage methodology. VL / FG Normal P/E 15.0x is the valid anchor. SQ formula understates utility fair value — overridden by sector norm.</div>
+      </div>
+      <div class="decision-badge warn">MARGINAL</div>
+    </div>
+
+    <div class="decision-row">
+      <div class="decision-indicator warn"></div>
+      <div class="decision-body">
+        <div class="decision-gate-name">Hurdle Check (10% IRR)</div>
+        <div class="decision-detail">Base case IRR 10.2% at $80.59 — clears hurdle by 20 bps with zero margin of safety. VL Conservative scenario reaches 12.4%. Bear scenario collapses to 3.0%.</div>
+      </div>
+      <div class="decision-badge warn">BORDERLINE</div>
+    </div>
+  </div>
+
+  <!-- KEY METRICS -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Data</span>
+      <span class="section-title">Key Metrics at a Glance</span>
+    </div>
+
+    <div class="score-grid">
+      <div class="score-card amber">
+        <div class="score-card-label">Current Price</div>
+        <div class="score-card-value">$80.59</div>
+        <div class="score-card-sub">Jul 21, 2026 close</div>
+      </div>
+      <div class="score-card green">
+        <div class="score-card-label">Safety Score</div>
+        <div class="score-card-value">8.0</div>
+        <div class="score-card-sub">out of 10 · passes ≥6.0</div>
+      </div>
+      <div class="score-card blue">
+        <div class="score-card-label">Div Yield</div>
+        <div class="score-card-value">4.09%</div>
+        <div class="score-card-sub">$3.30 annualized · 23-yr streak</div>
+      </div>
+      <div class="score-card amber">
+        <div class="score-card-label">FY2027 EPS Guide</div>
+        <div class="score-card-value">$5.50</div>
+        <div class="score-card-sub">midpoint · reaffirmed Q2 FY26</div>
+      </div>
+      <div class="score-card blue">
+        <div class="score-card-label">Base IRR @ $80.59</div>
+        <div class="score-card-value">10.2%</div>
+        <div class="score-card-sub">FG/Mgmt 6.37% growth · 15x P/E</div>
+      </div>
+      <div class="score-card green">
+        <div class="score-card-label">Bull IRR @ $80.59</div>
+        <div class="score-card-value">12.4%</div>
+        <div class="score-card-sub">VL Conservative 8.5% growth</div>
+      </div>
+      <div class="score-card red">
+        <div class="score-card-label">Bear IRR @ $80.59</div>
+        <div class="score-card-value">3.0%</div>
+        <div class="score-card-sub">Floor EPS $4.20 · 13x trough P/E</div>
+      </div>
+      <div class="score-card amber">
+        <div class="score-card-label">FG Score</div>
+        <div class="score-card-value">22</div>
+        <div class="score-card-sub">out of 100 · methodology penalty</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GATE 1 -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Gate 1</span>
+      <span class="section-title">Data Freshness — Material Developments</span>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 1a</div>
+          <div class="gate-name">VL Report Age</div>
+        </div>
+        <div class="gate-status warn">ESCALATED</div>
+      </div>
+      <div class="gate-body">
+        <div class="gate-row">
+          <div class="gate-key">VL Date</div>
+          <div class="gate-val bright">May 22, 2026 — 61 days old</div>
+        </div>
+        <div class="gate-row">
+          <div class="gate-key">Threshold</div>
+          <div class="gate-val">28 days → mandatory post-VL search triggered</div>
+        </div>
+        <div class="gate-note amber-note">Report is stale relative to the transformation velocity. Multiple material events have occurred since the VL anchor date. All calculations must use updated guidance, not VL FY2026 figures.</div>
+      </div>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 1b</div>
+          <div class="gate-name">Portfolio Transformation — Post-VL Developments</div>
+        </div>
+        <div class="gate-status warn">MATERIAL</div>
+      </div>
+      <div class="gate-body">
+        <p>SR has executed a complete portfolio simplification since the VL anchor. The company is now a pure-play regulated gas utility with non-regulated earnings exposure substantially eliminated.</p>
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="timeline-date">Mar 31, 2026</div>
+            <div class="timeline-event"><span class="badge complete">Complete</span>Piedmont Natural Gas Tennessee acquisition closed — $2.48B, 200,000+ Nashville customers, 3,800 miles of pipeline</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-date">Apr 30, 2026</div>
+            <div class="timeline-event"><span class="badge complete">Complete</span>Spire Marketing sold to Boardwalk Pipelines for $215M</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-date">Jun 30, 2026</div>
+            <div class="timeline-event"><span class="badge complete">Complete</span>Spire Storage (WY + OK) sold to Subterra/I-Squared Capital for $650M + $50M deferred</div>
+          </div>
+          <div class="timeline-item">
+            <div class="timeline-date">Q1 FY2027</div>
+            <div class="timeline-event"><span class="badge pending">Pending</span>Spire Mississippi sale to Delta Utilities — $75M, ~18,000 customers</div>
+          </div>
+        </div>
+        <div class="gate-note amber-note">The "V-shaped" EPS guidance appearance is an accounting artifact of discontinuity reclassification, not a business deterioration. The Seeking Alpha thesis ("Baffled Utility Investors") is directionally correct on this point.</div>
+      </div>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gates 1c / 1d</div>
+          <div class="gate-name">EPS Update & FG/VL Divergence</div>
+        </div>
+        <div class="gate-status warn">UPDATED</div>
+      </div>
+      <div class="gate-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>FY2026 EPS</th>
+                <th>FY2027 EPS</th>
+                <th>LT Growth Rate</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="bright">VL (May 22, 2026)</td>
+                <td class="num amber">$4.00</td>
+                <td class="num">$5.50</td>
+                <td class="num">8.5%</td>
+                <td class="muted">Stale — pre-divestiture config</td>
+              </tr>
+              <tr>
+                <td class="bright">FastGraphs (Current)</td>
+                <td class="num">$4.02E</td>
+                <td class="num">$5.53E</td>
+                <td class="num">6.37%</td>
+                <td class="muted">Valid long-term proxy</td>
+              </tr>
+              <tr>
+                <td class="bright">Management Guidance (Q2 FY26)</td>
+                <td class="num green">$3.90–$4.10</td>
+                <td class="num green">$5.40–$5.60</td>
+                <td class="num">5–7%</td>
+                <td class="green">Authoritative / reaffirmed</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="gate-note">FG/VL divergence on FY2027 is &lt;25% — no dual-scenario mandate triggered. However the VL 8.5% vs. FG 6.37% long-term growth gap is modeled separately as VL Conservative vs. FG/Mgmt Base in Module 14. FG's 20.38% forecasting-tab growth rate is a recovery-from-discontinuity artifact — excluded from all IRR calculations.</div>
+      </div>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 1e</div>
+          <div class="gate-name">Pending M&A / Buyout Rumor Search</div>
+        </div>
+        <div class="gate-status pass">CLEAN</div>
+      </div>
+      <div class="gate-body">
+        <div class="gate-row">
+          <div class="gate-key">Result</div>
+          <div class="gate-val green">No M&A rumors found for NYSE: SR as of July 22, 2026</div>
+        </div>
+        <div class="gate-row">
+          <div class="gate-key">Note</div>
+          <div class="gate-val">Search results return Spire Healthcare (London: SPI) — a completely unrelated UK hospital group receiving a buyout from Toscafund at 250p/share. Affirmatively confirmed: no acquisition, no takeout speculation, no in-talks reports for Spire Inc. (NYSE: SR).</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GATE 2 -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Gate 2</span>
+      <span class="section-title">Segment Completeness</span>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 2a–2e</div>
+          <div class="gate-name">Post-Transformation Segment Structure</div>
+        </div>
+        <div class="gate-status pass">PORTABLE</div>
+      </div>
+      <div class="gate-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Segment</th>
+                <th>% Pro-Forma Rev</th>
+                <th>Bear Assumption</th>
+                <th>Trough EPS Contribution</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="bright">Gas Utility — MO / AL / Gulf</td>
+                <td class="num">~85%</td>
+                <td>Weather normalization lag, rate case delay</td>
+                <td class="num amber">~$3.50</td>
+              </tr>
+              <tr>
+                <td class="bright">Gas Utility — Tennessee (Spire TN)</td>
+                <td class="num">~15% (first full yr FY2027)</td>
+                <td>Integration friction, rate case backlog</td>
+                <td class="num amber">~$0.80</td>
+              </tr>
+              <tr>
+                <td class="bright">Other (MoGas Pipeline)</td>
+                <td class="num">~5%</td>
+                <td>Flat / stable</td>
+                <td class="num">~$0.20</td>
+              </tr>
+              <tr>
+                <td class="bright">Floor EPS (Bear Total)</td>
+                <td class="num">—</td>
+                <td>MO at $3.50 + TN at $0.50 (below guide)</td>
+                <td class="num red">~$4.20</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="gate-note green-note">Bear case verdict holds when primary bear segment is excluded. Missouri at $3.50 normalized EPS × 15x trough P/E = $52.50 floor price — the business does not fail on single-segment framing. Tennessee adds optionality, not structural dependency.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GATE 3 -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Gate 3</span>
+      <span class="section-title">Platform Optionality</span>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 3a–3e</div>
+          <div class="gate-name">Optionality Assessment</div>
+        </div>
+        <div class="gate-status pass">BAKED IN</div>
+      </div>
+      <div class="gate-body">
+        <div class="gate-row">
+          <div class="gate-key">Core IP</div>
+          <div class="gate-val">Regulated natural gas distribution infrastructure in mid-continent and southern US. Competency: regulatory relationship management, rate base compounding, utility M&A integration.</div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:12px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Optionality Item</th>
+                <th>Probability</th>
+                <th>Window</th>
+                <th>Disposition</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Tennessee rate base ramp (Nashville growth + data centers)</td>
+                <td class="green">High (&gt;70%)</td>
+                <td>FY2027–2031</td>
+                <td class="muted">Include in base EPS</td>
+              </tr>
+              <tr>
+                <td>Missouri rate case (planned late FY2026 filing)</td>
+                <td class="green">High (&gt;70%)</td>
+                <td>FY2027+</td>
+                <td class="muted">Include in base EPS</td>
+              </tr>
+              <tr>
+                <td>Alabama / Gulf regulated equity growth ~6%</td>
+                <td class="amber">Medium (50–70%)</td>
+                <td>FY2027–2031</td>
+                <td class="muted">Include in bull EPS</td>
+              </tr>
+              <tr>
+                <td>Additional utility acquisitions (VL: "plausible")</td>
+                <td class="red">Low (&lt;40%)</td>
+                <td>Post-FY2029</td>
+                <td class="muted">Exclude from IRR</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="gate-note">High-probability optionality is already incorporated into management guidance and the FY2027 $5.50 base EPS. No additional platform premium is warranted — it's already baked in. Rate base growth: Missouri and Tennessee each targeted at 7–7.5%; Alabama/Gulf at 6%.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GATE 4 -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Gate 4</span>
+      <span class="section-title">Bull Case Steel Man</span>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 4a–4e</div>
+          <div class="gate-name">Steel Man vs. Adversarial Engagement</div>
+        </div>
+        <div class="gate-status borderline">1 CONCESSION / 2 PARTIAL</div>
+      </div>
+      <div class="gate-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Steel Man Argument</th>
+                <th>Source</th>
+                <th>Adversarial Counterpoint</th>
+                <th>Conceded?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>V-shaped EPS is accounting artifact, not business deterioration. FY2027 $5.50 EPS at $80.59 = 14.7x — below historical normal P/E of 15–16x.</td>
+                <td class="muted">VL Normal P/E 15x; FG Normal P/E 15.14x; SA article</td>
+                <td>Argument valid on multiple. Weather risk in Missouri is real and has not been resolved by transformation. FY2026 continuing ops weakness is structural, not just optics.</td>
+                <td class="amber">Partial</td>
+              </tr>
+              <tr>
+                <td>23-year dividend streak, 4.09% yield, 5% dividend growth target. $11.2B capex plan through FY2035 is the structural engine for rate base compounding.</td>
+                <td class="muted">VL div history; Q2 2026 earnings call; FG yield</td>
+                <td>FY2026 payout ratio ~80%+ on continuing ops EPS of $3.90–$4.10 against $3.30 dividend. The bridge year carries real streak risk if earnings disappoint further.</td>
+                <td class="amber">Partial</td>
+              </tr>
+              <tr>
+                <td>Pure-play regulated transformation removes commodity/marketing volatility. VL Price Stability 95. BBB+ credit. Structurally lower-risk post-divestiture.</td>
+                <td class="muted">VL report; FG data; Q2 2026 call</td>
+                <td>FFO/debt target lowered to 14–15% — signals elevated leverage. Total debt $7.96B on $4.76B market cap is 1.67x. Higher-for-longer rates are a structural headwind.</td>
+                <td class="red">Not conceded</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="gate-note">Symmetry check — bear case weaknesses: (1) Weather normalization mechanisms (AAO regulatory asset filing) could offset Missouri headwinds over 2–3 years. (2) Nashville is one of the fastest-growing markets in the US — Tennessee customer growth tailwinds are structural. Verdict from Gate 4: insufficient concessions to trigger mandatory upgrade. WAIT FOR STRIKE stands.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GATE 5 -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Gate 5</span>
+      <span class="section-title">Strike Price Calibration — Module 14 IRR Back-Calc</span>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Module 14</div>
+          <div class="gate-name">2033 Back-Calc — Three Scenarios</div>
+        </div>
+        <div class="gate-status borderline">BASE CLEARS BARELY</div>
+      </div>
+      <div class="gate-body">
+        <p style="margin-bottom:12px;">FY2027 EPS ($5.50 midpoint) is the correct starting point — the first clean full-year normalized view of the post-transformation entity. Applied 5–8.5% growth for 6 years to FY2033. Dividends estimated at $3.30/share growing 5% annually.</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th>FY2027 EPS</th>
+                <th>Growth</th>
+                <th>FY2033 EPS</th>
+                <th>Target P/E</th>
+                <th>2033 Price</th>
+                <th>7-yr Divs</th>
+                <th>IRR</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="bright">VL Conservative</td>
+                <td class="num">$5.50</td>
+                <td class="num">8.5%</td>
+                <td class="num">$9.02</td>
+                <td class="num">15.0x</td>
+                <td class="num">$135.30</td>
+                <td class="num">~$25.50</td>
+                <td class="num green">12.4%</td>
+              </tr>
+              <tr>
+                <td class="bright">FG / Mgmt Base</td>
+                <td class="num">$5.50</td>
+                <td class="num">6.37%</td>
+                <td class="num">$8.01</td>
+                <td class="num">15.0x</td>
+                <td class="num">$120.15</td>
+                <td class="num">~$24.50</td>
+                <td class="num amber">10.2%</td>
+              </tr>
+              <tr>
+                <td class="bright">Bear (Floor)</td>
+                <td class="num">$4.20</td>
+                <td class="num">5.0%</td>
+                <td class="num">$5.93</td>
+                <td class="num">13.0x</td>
+                <td class="num">$77.09</td>
+                <td class="num">~$22.00</td>
+                <td class="num red">3.0%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="highlight">At $80.59, the base case clears the 10% hurdle by 20 bps with zero margin of safety. You are paying approximately fair value for FY2027 normalized earnings power. No mispricing — just adequate return with no cushion.</div>
+      </div>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Gate 5d</div>
+          <div class="gate-name">Three-Tier Strike Price</div>
+        </div>
+        <div class="gate-status pass">CALIBRATED</div>
+      </div>
+      <div class="gate-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th>Price Zone</th>
+                <th>IRR at Tier</th>
+                <th>Basis</th>
+                <th>Upside Trigger</th>
+                <th>Downside Trigger</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="bright">Margin of Safety</td>
+                <td class="num green">$68–$72</td>
+                <td class="num green">~13–14% base</td>
+                <td>13x FY2027 $5.50 EPS · 15%+ buffer to fair value</td>
+                <td class="muted">MO rate case approved; TN at high-end guidance</td>
+                <td class="muted">Weather normalization fails; FY2027 below $5.00</td>
+              </tr>
+              <tr>
+                <td class="bright">Speculative Entry</td>
+                <td class="num amber">$72–$80</td>
+                <td class="num amber">~10–12% base</td>
+                <td>13–14.5x FY2027 EPS · hurdle clears marginally</td>
+                <td class="muted">Same as above</td>
+                <td class="muted">Same as above</td>
+              </tr>
+              <tr>
+                <td class="bright">Current Price</td>
+                <td class="num red">$80.59</td>
+                <td class="num red">10.2% base</td>
+                <td>~14.7x FY2027 EPS · at fair value, no cushion</td>
+                <td class="muted">—</td>
+                <td class="muted">—</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="gate-note">VL High Target Breach Check: VL 2029–31 HIGH target is $115. Current price $80.59 is well below — no breach, no Override 7 triggered.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAFETY SCORE -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Module 2</span>
+      <span class="section-title">Safety Score Build</span>
+    </div>
+
+    <div class="gate">
+      <div class="gate-header">
+        <div>
+          <div class="gate-id">Safety Score</div>
+          <div class="gate-name">Component Breakdown</div>
+        </div>
+        <div class="gate-status pass">8.0 / 10 · PASSES</div>
+      </div>
+      <div class="gate-body">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Detail</th>
+                <th>Adjustment</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="bright">Credit Base</td>
+                <td>BBB+ (FG) / B++ (VL) → A-equivalent = 7.0</td>
+                <td class="num bright">+7.0</td>
+              </tr>
+              <tr>
+                <td class="bright">Dividend Growth Bonus</td>
+                <td>23-year streak · ~5% CAGR → qualifies for +1.0</td>
+                <td class="num green">+1.0</td>
+              </tr>
+              <tr>
+                <td>Zombified Capital Penalty</td>
+                <td>LT Debt/Capital ~51–55% · below 60% threshold. Revenue growth 0.5% (VL) — borderline but not simultaneous with debt trigger.</td>
+                <td class="num muted">0</td>
+              </tr>
+              <tr>
+                <td>Cyclicality Penalty</td>
+                <td>Regulated gas utility · VL Earnings Predictability 50, Price Stability 95. Does not trigger simultaneous &lt;40/&lt;50 threshold.</td>
+                <td class="num muted">0</td>
+              </tr>
+              <tr>
+                <td>AI Displacement Audit</td>
+                <td>Natural gas distribution — essential infrastructure · not AI-displaceable · no penalty</td>
+                <td class="num muted">0</td>
+              </tr>
+              <tr style="font-weight:600;">
+                <td class="bright">Total Safety Score</td>
+                <td class="bright">Passes ≥ 6.0 threshold · No Structural Rot flags</td>
+                <td class="num green">8.0 / 10</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADVERSARIAL ANALYST -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Component A</span>
+      <span class="section-title">Adversarial Analyst</span>
+    </div>
+
+    <div class="adversarial">
+      <div class="adversarial-header">
+        <span class="adversarial-icon">⚡</span>
+        <span class="adversarial-title">The Gas — Adversarial Analysis</span>
+      </div>
+      <div class="adversarial-body">
+        <p>The Adversarial Analyst acknowledges the Steel Man made two partial concessions — the V-shaped EPS is real accounting noise, not business deterioration, and the 14.7x FY2027 P/E is below historical normal. These are valid points. The rating is not SELL.</p>
+        <p><strong>However, three uncomfortable truths remain on the table.</strong></p>
+        <p><strong>First, the FY2026 bridge year is genuinely risky.</strong> Continuing ops guidance of $3.90–$4.10 against a $3.30 annualized dividend is an 80%+ payout ratio on the year of reckoning. If Missouri weather normalization or the Accounting Authority Order regulatory asset filing doesn't proceed smoothly, FY2026 actual could fall below $3.90 — and the 23-year dividend streak becomes a question rather than a certainty. A dividend cut at a utility is a multiple-compression event, not a minor data point.</p>
+        <p><strong>Second, $7.96B in total debt on a $4.76B market cap is a 1.67x ratio.</strong> The Piedmont acquisition was largely debt-financed. The FFO/debt target of 14–15% is below the 18–20% that utility credit analysts consider comfortable. Management lowering this target is a signal, not reassurance. Higher-for-longer rates compound this pressure every year a bond matures and rolls.</p>
+        <p><strong>Third, the FG score of 22/100 is not entirely a formula artifact.</strong> SR has underperformed SPY across every available timeframe — 1Y, 3Y, 5Y, 10Y, 15Y, and 20Y. A utility that persistently trails its benchmark index does not deserve a premium multiple.</p>
+        <p><strong>Bear case weaknesses this analyst must concede:</strong> (1) Nashville market is structurally growth-positive — Spire Tennessee is a genuine long-duration tailwind, not balance sheet engineering. (2) Regulated utilities have rate base downside protection mechanisms that equity analysts systematically underweight in stressed scenarios.</p>
+        <p>Net assessment: <strong>SR is an income-oriented utility worth owning at the right price. That price is not $80.59. It is $68–$72.</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPENDIX -->
+  <div class="section">
+    <div class="section-head">
+      <span class="section-tag">Appendix</span>
+      <span class="section-title">Complete Data Reference</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Metric</th><th>Value</th><th>Source</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Current Price</td><td class="num bright">$80.59</td><td class="muted">FG · Jul 21, 2026</td></tr>
+          <tr><td>VL Report Date</td><td class="num amber">May 22, 2026 (61 days)</td><td class="muted">Value Line</td></tr>
+          <tr><td>FG Score</td><td class="num">22 / 100</td><td class="muted">FastGraphs</td></tr>
+          <tr><td>Safety Score (DSM)</td><td class="num green">8.0 / 10</td><td class="muted">DSM Module 2</td></tr>
+          <tr><td>Credit Rating</td><td class="num">BBB+</td><td class="muted">FG</td></tr>
+          <tr><td>VL Financial Strength</td><td class="num">B++</td><td class="muted">Value Line</td></tr>
+          <tr><td>FY2026 EPS (cont. ops)</td><td class="num amber">$3.90–$4.10</td><td class="muted">Q2 FY26 management guidance</td></tr>
+          <tr><td>FY2027 EPS (full entity)</td><td class="num green">$5.40–$5.60</td><td class="muted">Q2 FY26 · reaffirmed</td></tr>
+          <tr><td>VL 2029–31 EPS</td><td class="num">$6.75</td><td class="muted">Value Line</td></tr>
+          <tr><td>Normal P/E (VL)</td><td class="num">15.0x</td><td class="muted">Value Line</td></tr>
+          <tr><td>Normal P/E (FG)</td><td class="num">15.14x</td><td class="muted">FastGraphs</td></tr>
+          <tr><td>Dividend (annualized)</td><td class="num">$3.30</td><td class="muted">VL / FG</td></tr>
+          <tr><td>Dividend Yield</td><td class="num">4.09%</td><td class="muted">FastGraphs</td></tr>
+          <tr><td>Dividend Growth Streak</td><td class="num">23 years</td><td class="muted">Forum / SA</td></tr>
+          <tr><td>LT Debt / Capital</td><td class="num amber">~51%</td><td class="muted">FG</td></tr>
+          <tr><td>Total Debt</td><td class="num">$7.96B</td><td class="muted">Value Line</td></tr>
+          <tr><td>Market Cap</td><td class="num">$4.76B</td><td class="muted">FG</td></tr>
+          <tr><td>10-Yr Capex Plan</td><td class="num">$11.2B (FY26–FY35)</td><td class="muted">Q2 FY26 earnings call</td></tr>
+          <tr><td>Base Case IRR @ $80.59</td><td class="num amber">~10.2%</td><td class="muted">DSM Module 14</td></tr>
+          <tr><td>Bull Case IRR @ $80.59</td><td class="num green">~12.4%</td><td class="muted">DSM Module 14 · VL Conservative</td></tr>
+          <tr><td>Bear Case IRR @ $80.59</td><td class="num red">~3.0%</td><td class="muted">DSM Module 14 · Gate 2 floor</td></tr>
+          <tr><td>Margin of Safety Entry</td><td class="num green">$68–$72</td><td class="muted">Gate 5 · 13x FY2027 EPS</td></tr>
+          <tr><td>Speculative Entry</td><td class="num amber">$72–$80</td><td class="muted">Gate 5 · 13–14.5x FY2027 EPS</td></tr>
+          <tr><td>VL 2029–31 High Target</td><td class="num">$115</td><td class="muted">Value Line · not breached</td></tr>
+          <tr><td>M&A Rumors</td><td class="num green">None found</td><td class="muted">Gate 1e · Jul 22, 2026</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="report-footer">
+    <div>HYBRID PORTFOLIO ARCHITECT V4.2.2 — DSM ENGINE · Analysis date July 22, 2026</div>
+    <div>Sources: Value Line (May 22, 2026) · FastGraphs (Jul 21, 2026) · Spire Inc. Q2 FY2026 Earnings Release &amp; Call Transcript (May 6, 2026) · Seeking Alpha (May 28, 2026) · SEC 8-K filings</div>
+    <div style="margin-top:6px; color: var(--slate);">For informational purposes only. Not investment advice. Past performance is no guarantee of future results. Always conduct your own due diligence before making investment decisions.</div>
+  </div>
+
+</div><!-- /wrap -->
+</body>
+</html>
